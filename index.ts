@@ -27,28 +27,33 @@ const outputSchema = z.object({
   costCredits: z.number().nullable().meta({ title: 'Reported Credits' } satisfies OutputSchemaMetaType)
 });
 
+// The FastGPT host may invoke handlers without applying schema defaults or validation.
+const generateInput = z.object({
+  prompt: z.string().trim().min(1).max(10000).meta({ title: 'Prompt', isToolParam: true } satisfies InputSchemaMetaType),
+  version: z.string().trim().min(1).max(256).default('8.2').meta({ title: 'Version' } satisfies InputSchemaMetaType),
+  mode: z.string().trim().min(1).max(256).default('fast').meta({ title: 'Mode' } satisfies InputSchemaMetaType),
+});
+
 const generateHandler = createToolHandler({
-  inputSchema: z.object({
-    prompt: z.string().trim().min(1).max(10000).meta({ title: 'Prompt', isToolParam: true } satisfies InputSchemaMetaType),
-    version: z.string().trim().min(1).max(256).default('8.2').meta({ title: 'Version' } satisfies InputSchemaMetaType),
-    mode: z.string().trim().min(1).max(256).default('fast').meta({ title: 'Mode' } satisfies InputSchemaMetaType),
-  }),
+  inputSchema: generateInput,
   outputSchema,
   secretSchema,
-  handler: async (input, ctx) => submitGeneration(input, ctx.secrets?.apiKey ?? '')
+  handler: async (input, ctx) => submitGeneration(generateInput.parse(input), ctx.secrets?.apiKey ?? '')
+});
+
+const retrieveInput = z.object({
+  taskId: z.string().trim().min(1).meta({
+    title: 'Task ID',
+    description: 'Bind to Generate → Task ID. Querying this ID does not generate again.',
+    isToolParam: true
+  } satisfies InputSchemaMetaType)
 });
 
 const retrieveHandler = createToolHandler({
-  inputSchema: z.object({
-    taskId: z.string().trim().min(1).meta({
-      title: 'Task ID',
-      description: 'Bind to Generate → Task ID. Querying this ID does not generate again.',
-      isToolParam: true
-    } satisfies InputSchemaMetaType)
-  }),
+  inputSchema: retrieveInput,
   outputSchema,
   secretSchema,
-  handler: async (input, ctx) => retrieveTask(input.taskId, ctx.secrets?.apiKey ?? '')
+  handler: async (input, ctx) => retrieveTask(retrieveInput.parse(input).taskId, ctx.secrets?.apiKey ?? '')
 });
 
 const batchOutputSchema = z.object({
@@ -66,28 +71,30 @@ const batchOutputSchema = z.object({
   })).meta({ title: 'Tasks' } satisfies OutputSchemaMetaType)
 });
 
+const batchInput = z.object({
+  taskIds: z.array(z.string().trim().min(1)).min(1).max(20).meta({
+    title: 'Task IDs',
+    description: 'Existing task IDs only. Batch retrieval never submits a new generation.'
+  } satisfies InputSchemaMetaType)
+});
+
 const batchHandler = createToolHandler({
-  inputSchema: z.object({
-    taskIds: z.array(z.string().trim().min(1)).min(1).max(20).meta({
-      title: 'Task IDs',
-      description: 'Existing task IDs only. Batch retrieval never submits a new generation.'
-    } satisfies InputSchemaMetaType)
-  }),
+  inputSchema: batchInput,
   outputSchema: batchOutputSchema,
   secretSchema,
-  handler: async (input, ctx) => retrieveTasks(input.taskIds, ctx.secrets?.apiKey ?? '')
+  handler: async (input, ctx) => retrieveTasks(batchInput.parse(input).taskIds, ctx.secrets?.apiKey ?? '')
 });
 
 export default defineToolSet({
   manifest: {
     pluginId: 'acedataMidjourney',
-    version: '0.2.3',
+    version: '0.2.4',
     name: { en: 'Ace Data Cloud Midjourney', 'zh-CN': 'Ace Data Cloud Midjourney 图像' },
     description: {
       en: 'Generate image with Midjourney through Ace Data Cloud and retrieve the same task.',
       'zh-CN': '通过 Ace Data Cloud Midjourney 图像生成并查询同一任务。'
     },
-    versionDescription: { en: 'Update bundled Zod to 4.6.6', 'zh-CN': '升级包内 Zod 至 4.6.6' },
+    versionDescription: { en: 'Apply declared defaults and validate inputs in the FastGPT host', 'zh-CN': '在 FastGPT 宿主中应用默认值并校验输入' },
     author: 'Ace Data Cloud',
     repoUrl: 'https://github.com/AceDataCloud/MidjourneyFastGPT',
     tutorialUrl: 'https://github.com/AceDataCloud/MidjourneyFastGPT#quick-start',

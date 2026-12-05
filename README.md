@@ -70,3 +70,9 @@ Local secret files are ignored by Git. Do not publish them.
 | timeout / 5xx / failed | Inspect the original task and request history before resubmitting. Give support the task or trace ID, never your key. |
 
 The plugin sends the selected inputs and token to api.acedata.cloud. Calls follow [current pricing](https://platform.acedata.cloud/models?utm_source=opensource&utm_medium=referral&utm_campaign=evergreen). [Privacy](PRIVACY.md) · [Source and support](https://github.com/AceDataCloud/MidjourneyFastGPT/issues).
+
+## Original results in 0.2.5
+
+For a finished image task, use `rawImageUrl` for the full-resolution image and `rawImageWidth` / `rawImageHeight` when present. The existing `mediaUrls` field keeps the thumbnail for compatible workflows. A finished Describe task can return `descriptions`. Pending results withhold media, and lookup checks the original task and trace.
+
+The existing default is version `8.2` in `fast` mode. Version `8.1` supports `fast` and `relax`. Use the same Ace Data Cloud application with Midjourney access.

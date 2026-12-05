@@ -56,3 +56,9 @@ pnpm exec fastgpt-plugin debug . --run --tool retrieveTask --input-file examples
 本地密钥文件已由 Git 忽略。401/403 检查密钥、权限与余额；400 核对参数；429 降低并发；超时、5xx 或任务失败先查原任务和请求记录，不要自动重试付费生成。客服只需 taskId 或 traceId，不需要密钥。
 
 插件只向 api.acedata.cloud 发送所选输入和令牌。[隐私说明](PRIVACY.md) · [源码与问题反馈](https://github.com/AceDataCloud/MidjourneyFastGPT/issues)。
+
+## 0.2.5 原任务成品
+
+图片任务完成后可用 `rawImageUrl` 取原图，`rawImageWidth` 和 `rawImageHeight` 对应原图尺寸。原 `mediaUrls` 保留缩略图，方便已有流程继续使用。已完成的 Describe 任务可读取 `descriptions`。查询按原任务 ID 和 trace 核对，未完成时保持 pending。
+
+生成默认仍为 `8.2` / `fast`。8.1 支持 `fast` 与 `relax`。继续使用已有 Midjourney 权限的应用密钥。

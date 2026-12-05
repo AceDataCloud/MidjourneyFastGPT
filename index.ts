@@ -8,7 +8,6 @@ import {
 import z from 'zod';
 
 import { submitGeneration, retrieveTask, retrieveTasks } from './src/client.ts';
-import type { TaskResult } from './src/client.ts';
 
 const secretSchema = z.object({
   apiKey: z.string().min(1).meta({
@@ -24,7 +23,13 @@ const outputSchema = z.object({
   status: z.enum(['pending', 'succeeded', 'failed']).meta({ title: 'Task status' } satisfies OutputSchemaMetaType),
   success: z.boolean().meta({ title: 'Succeeded' } satisfies OutputSchemaMetaType),
   mediaUrls: z.array(z.string()).meta({ title: 'Media URLs' } satisfies OutputSchemaMetaType),
-  costCredits: z.number().nullable().meta({ title: 'Reported Credits' } satisfies OutputSchemaMetaType)
+  costCredits: z.number().nullable().meta({ title: 'Reported Credits' } satisfies OutputSchemaMetaType),
+  rawImageUrl: z.string().optional().meta({ title: 'Original image URL' } satisfies OutputSchemaMetaType),
+  rawImageWidth: z.number().int().positive().optional().meta({ title: 'Original image width' } satisfies OutputSchemaMetaType),
+  rawImageHeight: z.number().int().positive().optional().meta({ title: 'Original image height' } satisfies OutputSchemaMetaType),
+  imageId: z.string().optional().meta({ title: 'Midjourney image ID' } satisfies OutputSchemaMetaType),
+  descriptions: z.array(z.string()).optional().meta({ title: 'Image descriptions' } satisfies OutputSchemaMetaType),
+  errorCode: z.literal('missing_result').optional().meta({ title: 'Result error' } satisfies OutputSchemaMetaType)
 });
 
 // The FastGPT host may invoke handlers without applying schema defaults or validation.
@@ -61,14 +66,7 @@ const batchOutputSchema = z.object({
   success: z.boolean().meta({ title: 'All succeeded' } satisfies OutputSchemaMetaType),
   taskIds: z.array(z.string()).meta({ title: 'Requested task IDs' } satisfies OutputSchemaMetaType),
   mediaUrls: z.array(z.string()).meta({ title: 'Completed media URLs' } satisfies OutputSchemaMetaType),
-  items: z.array(z.object({
-    taskId: z.string(),
-    traceId: z.string(),
-    status: z.enum(['pending', 'succeeded', 'failed']),
-    success: z.boolean(),
-    mediaUrls: z.array(z.string()),
-    costCredits: z.number().nullable(),
-  })).meta({ title: 'Tasks' } satisfies OutputSchemaMetaType)
+  items: z.array(outputSchema).meta({ title: 'Tasks' } satisfies OutputSchemaMetaType)
 });
 
 const batchInput = z.object({
@@ -88,13 +86,13 @@ const batchHandler = createToolHandler({
 export default defineToolSet({
   manifest: {
     pluginId: 'acedataMidjourney',
-    version: '0.2.4',
+    version: '0.2.5',
     name: { en: 'Ace Data Cloud Midjourney', 'zh-CN': 'Ace Data Cloud Midjourney 图像' },
     description: {
       en: 'Generate image with Midjourney through Ace Data Cloud and retrieve the same task.',
       'zh-CN': '通过 Ace Data Cloud Midjourney 图像生成并查询同一任务。'
     },
-    versionDescription: { en: 'Apply declared defaults and validate inputs in the FastGPT host', 'zh-CN': '在 FastGPT 宿主中应用默认值并校验输入' },
+    versionDescription: { en: 'Return original images and verify final task results', 'zh-CN': '返回原图并校验任务终态' },
     author: 'Ace Data Cloud',
     repoUrl: 'https://github.com/AceDataCloud/MidjourneyFastGPT',
     tutorialUrl: 'https://github.com/AceDataCloud/MidjourneyFastGPT#quick-start',

@@ -47,9 +47,20 @@ test.each([
   ['retrieveTask', { taskId: ' task-1 ' }, { action: 'retrieve', id: 'task-1' }],
   ['retrieveTasks', { taskIds: [' task-1 ', 'task-2'] }, { action: 'retrieve_batch', ids: ['task-1', 'task-2'] }]
 ])('host %s trims and queries the existing task IDs', async (tool, input, payload) => {
-  const fetch = mockAcceptedTask();
+  const body = (payload as { action: string }).action === 'retrieve'
+    ? { id: 'task-1', status: 'pending' } : { items: [{ id: 'task-1', status: 'pending' }] };
+  const fetch = vi.fn().mockResolvedValue(Response.json(body));
+  vi.stubGlobal('fetch', fetch);
   await plugin.getToolHandler(tool as string)!.handler(input as never, context);
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(fetch.mock.calls[0][0]).toBe('https://api.acedata.cloud/midjourney/tasks');
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual(payload);
+});
+
+test('Midjourney 8.1 rejects turbo before the request', async () => {
+  const fetch=vi.fn();
+  vi.stubGlobal('fetch',fetch);
+  const handler=plugin.getToolHandler('generate')!.handler;
+  await expect(handler({prompt:'Scene',version:'8.1',mode:'turbo'} as never,context)).rejects.toThrow('fast and relax');
+  expect(fetch).not.toHaveBeenCalled();
 });

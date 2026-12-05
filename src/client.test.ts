@@ -97,3 +97,44 @@ test('batch retrieval sends one read-only query and keeps per-task status', asyn
   expect(result.items.map((item) => item.status)).toEqual(['succeeded', 'pending']);
   expect(result.mediaUrls).toEqual([]);
 });
+
+test('terminal image keeps the previous thumbnail and separately returns original image data', () => {
+  const result=normalizeTask({
+    id:'original',type:'imagine',finished_at:2,
+    response:{task_id:'original',success:true,image_id:'123456789012345678',
+      image_url:'https://example.com/thumb.png',raw_image_url:'https://example.com/full.png',
+      raw_image_width:2048,raw_image_height:1536},
+  },{lookup:true});
+  expect(result).toMatchObject({
+    status:'succeeded',mediaUrls:['https://example.com/thumb.png'],
+    rawImageUrl:'https://example.com/full.png',rawImageWidth:2048,rawImageHeight:1536,imageId:'123456789012345678',
+  });
+});
+
+test('valid original-only and Describe results remain usable', () => {
+  const row={id:'original',finished_at:2};
+  expect(normalizeTask({...row,type:'imagine',response:{task_id:'original',success:true,raw_image_url:'https://example.com/full.png'}},{lookup:true}))
+    .toMatchObject({status:'succeeded',mediaUrls:['https://example.com/full.png']});
+  expect(normalizeTask({...row,type:'describe',response:{task_id:'original',success:true,descriptions:['First', 'Second']}},{lookup:true}))
+    .toMatchObject({status:'succeeded',mediaUrls:[],descriptions:['First','Second']});
+  expect(normalizeTask({...row,type:'imagine',response:{task_id:'original',success:true,descriptions:['Not an image']}},{lookup:true}))
+    .toMatchObject({status:'failed',errorCode:'missing_result',mediaUrls:[]});
+});
+
+test('missing completion hides both thumbnail and original media', () => {
+  const result=normalizeTask({id:'original',created_at:1,response:{task_id:'original',success:true,
+    image_url:'https://example.com/preview.png',raw_image_url:'https://example.com/preview-full.png'}},{lookup:true});
+  expect(result).toMatchObject({status:'pending',mediaUrls:[]});
+  expect(result.rawImageUrl).toBeUndefined();
+});
+
+test('lookup validates original task ID and trace', async () => {
+  const fetch=vi.fn()
+    .mockResolvedValueOnce(Response.json({}))
+    .mockResolvedValueOnce(Response.json({id:'other',finished_at:2}))
+    .mockResolvedValueOnce(Response.json({id:'original',trace_id:'a',response:{task_id:'original',trace_id:'b'}}));
+  vi.stubGlobal('fetch',fetch);
+  await expect(retrieveTask('original','fixture-key')).rejects.toThrow('not found');
+  await expect(retrieveTask('original','fixture-key')).rejects.toThrow('original task');
+  await expect(retrieveTask('original','fixture-key')).rejects.toThrow('original task trace');
+});
